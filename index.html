@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>myMoney – Income &amp; Expenses</title>
+<meta name="description" content="A free little money tracker: income, expenses, monthly budget and category overview. No account, no bank connection, works offline, your data stays in your browser.">
+<style>
+  :root{
+    --bg:#101820; --card:#182635; --card2:#1f3348; --text:#f2f5f7; --muted:#9fb3c8;
+    --orange:#f59e0b; --teal:#14b8a6; --border:#2b435c; --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;max-width:880px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--orange),var(--teal));display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#101820}
+  h1{font-size:24px;margin:0}
+  .tagline{color:var(--muted);font-size:14px;margin:2px 0 0}
+  select,input{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:15px;width:100%}
+  input[type=date]{color-scheme:dark}
+  main{max-width:880px;margin:0 auto;padding:0 20px 32px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
+  h2{font-size:17px;margin:0 0 12px}
+  button{cursor:pointer;border:1px solid var(--border);background:var(--card2);color:var(--text);border-radius:10px;padding:10px 18px;font-size:15px}
+  button:hover{filter:brightness(1.15)}
+  button.active-income{background:var(--teal);color:#06231f;font-weight:700;border-color:var(--teal)}
+  button.active-expense{background:var(--orange);color:#101820;font-weight:700;border-color:var(--orange)}
+  button.primary{background:var(--teal);color:#06231f;font-weight:800;border-color:var(--teal);font-size:16px;padding:11px 28px}
+  button.small{padding:5px 10px;font-size:13px;border-radius:8px}
+  button.danger{color:var(--danger)}
+  .month-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .month-nav .month{font-size:22px;font-weight:800;text-align:center;flex:1;min-width:160px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;text-align:center;margin-top:16px}
+  .stat{background:var(--card2);border-radius:12px;padding:14px}
+  .stat .num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;word-break:break-word}
+  .stat .lbl{color:var(--muted);font-size:13px;margin-top:2px}
+  .income{color:var(--teal)} .expense{color:var(--orange)} .neg{color:var(--danger)}
+  .budget-row{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-top:16px}
+  .budget-row label{display:grid;gap:5px;color:var(--muted);font-size:13px}
+  .budget-row input,.budget-row select{width:150px}
+  .bar-track{background:var(--card2);border-radius:99px;height:16px;overflow:hidden;margin-top:12px}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--teal),var(--orange));border-radius:99px;transition:width .3s}
+  .bar-fill.over{background:var(--danger)}
+  .budget-text{color:var(--muted);font-size:14px;margin:8px 0 0}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .form label{display:grid;gap:5px;color:var(--muted);font-size:13px}
+  .form .wide{grid-column:span 2}
+  @media (max-width:560px){.form .wide{grid-column:span 1}}
+  .type-row{display:flex;gap:8px;margin-bottom:14px}
+  .type-row button{flex:1}
+  .form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .msg{min-height:20px;color:var(--teal);font-size:14px;margin:10px 0 0}
+  ul.entries{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  ul.entries li{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:8px;padding:9px 12px;font-size:14px}
+  .entry-main{flex:1;min-width:0}
+  .entry-desc{font-weight:600;overflow-wrap:anywhere}
+  .entry-meta{color:var(--muted);font-size:12px;margin-top:1px}
+  .entry-amount{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .empty{color:var(--muted);font-size:14px;margin:0}
+  .cat-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:12px;align-items:center;padding:6px 0;font-size:14px}
+  .cat-bar{background:var(--card2);border-radius:99px;height:12px;overflow:hidden}
+  .cat-fill{height:100%;background:var(--orange);border-radius:99px}
+  .cat-amount{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+  .cat-amount .pct{color:var(--muted);font-size:12px}
+  .hist-row{display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:8px}
+  .hist-month{font-size:13px;color:var(--muted);font-weight:600}
+  .hist-bars{display:grid;gap:4px}
+  .hist-line{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+  .hist-track{background:var(--card);border-radius:99px;height:9px;overflow:hidden}
+  .hist-fill{height:100%;border-radius:99px}
+  .hist-fill.income-bg{background:var(--teal)} .hist-fill.expense-bg{background:var(--orange)}
+  .legend{display:flex;gap:16px;color:var(--muted);font-size:13px;margin-bottom:10px;flex-wrap:wrap}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+  .data-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  footer{max-width:880px;margin:0 auto;padding:0 20px 36px;color:var(--muted);font-size:14px;text-align:center;display:grid;gap:8px}
+  footer a{color:var(--orange)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">€</div>
+    <div>
+      <h1>myMoney</h1>
+      <p class="tagline" data-i18n="tagline">Income &amp; expenses – just the essentials, no frills.</p>
+    </div>
+  </div>
+  <select id="lang" aria-label="Language" style="width:auto">
+    <option value="en">English</option>
+    <option value="de">Deutsch</option>
+    <option value="es">Español</option>
+    <option value="fr">Français</option>
+    <option value="it">Italiano</option>
+    <option value="zh">中文</option>
+    <option value="hi">हिन्दी</option>
+    <option value="ru">Русский</option>
+  </select>
+</header>
+
+<main>
+  <section class="card">
+    <div class="month-nav">
+      <button id="prevMonth" aria-label="Previous month">‹</button>
+      <div class="month" id="monthLabel"></div>
+      <button id="nextMonth" aria-label="Next month">›</button>
+      <button id="thisMonth" class="small" data-i18n="thisMonth">This month</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num income" id="sumIncome">–</div><div class="lbl" data-i18n="income">Income</div></div>
+      <div class="stat"><div class="num expense" id="sumExpense">–</div><div class="lbl" data-i18n="expense">Expenses</div></div>
+      <div class="stat"><div class="num" id="sumBalance">–</div><div class="lbl" data-i18n="balance">Balance</div></div>
+    </div>
+    <div class="budget-row">
+      <label><span data-i18n="monthlyBudget">Monthly budget</span>
+        <input id="budget" inputmode="decimal" placeholder="0.00">
+      </label>
+      <label><span data-i18n="currency">Currency</span>
+        <select id="currency">
+          <option value="EUR">€ EUR</option>
+          <option value="USD">$ USD</option>
+          <option value="GBP">£ GBP</option>
+        </select>
+      </label>
+    </div>
+    <div class="bar-track" id="budgetTrack"><div class="bar-fill" id="budgetBar" style="width:0%"></div></div>
+    <p class="budget-text" id="budgetText"></p>
+  </section>
+
+  <section class="card">
+    <h2 id="formTitle" data-i18n="addEntry">Add entry</h2>
+    <div class="type-row">
+      <button id="typeExpense" data-i18n="expense">Expenses</button>
+      <button id="typeIncome" data-i18n="income">Income</button>
+    </div>
+    <div class="form">
+      <label><span data-i18n="amount">Amount</span>
+        <input id="amount" inputmode="decimal" placeholder="0.00">
+      </label>
+      <label class="wide"><span data-i18n="description">Description</span>
+        <input id="desc" maxlength="120">
+      </label>
+      <label><span data-i18n="category">Category</span>
+        <select id="category"></select>
+      </label>
+      <label><span data-i18n="date">Date</span>
+        <input id="date" type="date">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button id="addBtn" class="primary" data-i18n="add">Add</button>
+      <button id="cancelEdit" data-i18n="cancel" hidden>Cancel</button>
+    </div>
+    <p class="msg" id="msg"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="entries">Entries</h2>
+    <ul class="entries" id="entries"></ul>
+    <p class="empty" id="entriesEmpty" data-i18n="noEntries">No entries this month yet.</p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="byCategory">Expenses by category</h2>
+    <div id="categories"></div>
+    <p class="empty" id="categoriesEmpty" data-i18n="noExpenses">No expenses this month yet.</p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="history">Last 6 months</h2>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--teal)"></span><span data-i18n="income">Income</span></span>
+      <span><span class="dot" style="background:var(--orange)"></span><span data-i18n="expense">Expenses</span></span>
+    </div>
+    <div id="history"></div>
+    <div class="data-row">
+      <button id="exportBtn" data-i18n="export">Export (JSON)</button>
+      <button id="importBtn" data-i18n="import">Import (JSON)</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button id="clearBtn" class="danger" data-i18n="clear">Delete all data</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div><span data-i18n="free">Free little tool by Every-Soft. No account, no bank connection, works offline, your data stays in your browser.</span></div>
+  <div><a href="https://www.paypal.me/MLehnen611" target="_blank" rel="noopener" data-i18n="donate">Support Every-Soft via PayPal</a> · MIT License</div>
+</footer>
+
+<script>
+"use strict";
+const I18N = {
+  en:{tagline:"Income & expenses – just the essentials, no frills.",income:"Income",expense:"Expenses",balance:"Balance",thisMonth:"This month",monthlyBudget:"Monthly budget",currency:"Currency",budgetUsed:"{p}% of your budget used",budgetLeft:"{amount} left",budgetOver:"{amount} over budget",setBudget:"Set a monthly budget to see your progress here.",addEntry:"Add entry",editEntry:"Edit entry",amount:"Amount",description:"Description",descPlaceholder:"e.g. Groceries",category:"Category",date:"Date",add:"Add",save:"Save",cancel:"Cancel",edit:"Edit",delete:"Delete",entries:"Entries",noEntries:"No entries this month yet.",byCategory:"Expenses by category",noExpenses:"No expenses this month yet.",history:"Last 6 months",export:"Export (JSON)",import:"Import (JSON)",clear:"Delete all data",confirmClear:"Really delete all entries and settings?",confirmImport:"Importing replaces your current data. Continue?",invalidFile:"That file could not be imported.",imported:"Data imported.",invalidAmount:"Please enter an amount greater than 0.",invalidDate:"Please pick a date.",saved:"Saved.",free:"Free little tool by Every-Soft. No account, no bank connection, works offline, your data stays in your browser.",donate:"Support Every-Soft via PayPal",cat_housing:"Housing",cat_food:"Food",cat_transport:"Transport",cat_bills:"Bills & subscriptions",cat_health:"Health",cat_leisure:"Leisure",cat_shopping:"Shopping",cat_salary:"Salary",cat_otherIncome:"Other income",cat_other:"Other"},
+  de:{tagline:"Einnahmen & Ausgaben – nur das Wesentliche, kein Schnickschnack.",income:"Einnahmen",expense:"Ausgaben",balance:"Saldo",thisMonth:"Dieser Monat",monthlyBudget:"Monatsbudget",currency:"Währung",budgetUsed:"{p} % deines Budgets verbraucht",budgetLeft:"{amount} übrig",budgetOver:"{amount} über dem Budget",setBudget:"Trage ein Monatsbudget ein, um hier deinen Fortschritt zu sehen.",addEntry:"Eintrag hinzufügen",editEntry:"Eintrag bearbeiten",amount:"Betrag",description:"Beschreibung",descPlaceholder:"z. B. Lebensmittel",category:"Kategorie",date:"Datum",add:"Hinzufügen",save:"Speichern",cancel:"Abbrechen",edit:"Bearbeiten",delete:"Löschen",entries:"Einträge",noEntries:"Noch keine Einträge in diesem Monat.",byCategory:"Ausgaben nach Kategorie",noExpenses:"Noch keine Ausgaben in diesem Monat.",history:"Letzte 6 Monate",export:"Export (JSON)",import:"Import (JSON)",clear:"Alle Daten löschen",confirmClear:"Wirklich alle Einträge und Einstellungen löschen?",confirmImport:"Der Import ersetzt deine aktuellen Daten. Weiter?",invalidFile:"Diese Datei konnte nicht importiert werden.",imported:"Daten importiert.",invalidAmount:"Bitte einen Betrag größer als 0 eingeben.",invalidDate:"Bitte ein Datum wählen.",saved:"Gespeichert.",free:"Kostenloses kleines Tool von Every-Soft. Kein Konto, keine Bankanbindung, funktioniert offline, deine Daten bleiben in deinem Browser.",donate:"Every-Soft per PayPal unterstützen",cat_housing:"Wohnen",cat_food:"Lebensmittel",cat_transport:"Transport",cat_bills:"Rechnungen & Abos",cat_health:"Gesundheit",cat_leisure:"Freizeit",cat_shopping:"Einkäufe",cat_salary:"Gehalt",cat_otherIncome:"Sonstige Einnahmen",cat_other:"Sonstiges"},
+  es:{tagline:"Ingresos y gastos: solo lo esencial, sin adornos.",income:"Ingresos",expense:"Gastos",balance:"Saldo",thisMonth:"Este mes",monthlyBudget:"Presupuesto mensual",currency:"Moneda",budgetUsed:"{p} % de tu presupuesto usado",budgetLeft:"Quedan {amount}",budgetOver:"{amount} por encima del presupuesto",setBudget:"Define un presupuesto mensual para ver tu progreso aquí.",addEntry:"Añadir entrada",editEntry:"Editar entrada",amount:"Importe",description:"Descripción",descPlaceholder:"p. ej. Compra",category:"Categoría",date:"Fecha",add:"Añadir",save:"Guardar",cancel:"Cancelar",edit:"Editar",delete:"Borrar",entries:"Entradas",noEntries:"Aún no hay entradas este mes.",byCategory:"Gastos por categoría",noExpenses:"Aún no hay gastos este mes.",history:"Últimos 6 meses",export:"Exportar (JSON)",import:"Importar (JSON)",clear:"Borrar todos los datos",confirmClear:"¿Borrar de verdad todas las entradas y ajustes?",confirmImport:"La importación reemplaza tus datos actuales. ¿Continuar?",invalidFile:"No se pudo importar ese archivo.",imported:"Datos importados.",invalidAmount:"Introduce un importe mayor que 0.",invalidDate:"Elige una fecha.",saved:"Guardado.",free:"Pequeña herramienta gratuita de Every-Soft. Sin cuenta, sin conexión bancaria, funciona sin conexión, tus datos quedan en tu navegador.",donate:"Apoyar a Every-Soft vía PayPal",cat_housing:"Vivienda",cat_food:"Comida",cat_transport:"Transporte",cat_bills:"Facturas y suscripciones",cat_health:"Salud",cat_leisure:"Ocio",cat_shopping:"Compras",cat_salary:"Salario",cat_otherIncome:"Otros ingresos",cat_other:"Otros"},
+  fr:{tagline:"Revenus et dépenses – l'essentiel, sans fioritures.",income:"Revenus",expense:"Dépenses",balance:"Solde",thisMonth:"Ce mois-ci",monthlyBudget:"Budget mensuel",currency:"Devise",budgetUsed:"{p} % de ton budget utilisés",budgetLeft:"Il reste {amount}",budgetOver:"{amount} au-dessus du budget",setBudget:"Définis un budget mensuel pour voir ta progression ici.",addEntry:"Ajouter une entrée",editEntry:"Modifier l'entrée",amount:"Montant",description:"Description",descPlaceholder:"ex. Courses",category:"Catégorie",date:"Date",add:"Ajouter",save:"Enregistrer",cancel:"Annuler",edit:"Modifier",delete:"Supprimer",entries:"Entrées",noEntries:"Pas encore d'entrée ce mois-ci.",byCategory:"Dépenses par catégorie",noExpenses:"Pas encore de dépense ce mois-ci.",history:"6 derniers mois",export:"Exporter (JSON)",import:"Importer (JSON)",clear:"Effacer toutes les données",confirmClear:"Effacer vraiment toutes les entrées et réglages ?",confirmImport:"L'import remplace tes données actuelles. Continuer ?",invalidFile:"Ce fichier n'a pas pu être importé.",imported:"Données importées.",invalidAmount:"Entre un montant supérieur à 0.",invalidDate:"Choisis une date.",saved:"Enregistré.",free:"Petit outil gratuit d'Every-Soft. Sans compte, sans connexion bancaire, fonctionne hors ligne, tes données restent dans ton navigateur.",donate:"Soutenir Every-Soft via PayPal",cat_housing:"Logement",cat_food:"Alimentation",cat_transport:"Transport",cat_bills:"Factures et abonnements",cat_health:"Santé",cat_leisure:"Loisirs",cat_shopping:"Achats",cat_salary:"Salaire",cat_otherIncome:"Autres revenus",cat_other:"Autres"},
+  it:{tagline:"Entrate e spese – solo l'essenziale, senza fronzoli.",income:"Entrate",expense:"Spese",balance:"Saldo",thisMonth:"Questo mese",monthlyBudget:"Budget mensile",currency:"Valuta",budgetUsed:"{p}% del tuo budget usato",budgetLeft:"Restano {amount}",budgetOver:"{amount} oltre il budget",setBudget:"Imposta un budget mensile per vedere qui i tuoi progressi.",addEntry:"Aggiungi voce",editEntry:"Modifica voce",amount:"Importo",description:"Descrizione",descPlaceholder:"es. Spesa",category:"Categoria",date:"Data",add:"Aggiungi",save:"Salva",cancel:"Annulla",edit:"Modifica",delete:"Elimina",entries:"Voci",noEntries:"Ancora nessuna voce questo mese.",byCategory:"Spese per categoria",noExpenses:"Ancora nessuna spesa questo mese.",history:"Ultimi 6 mesi",export:"Esporta (JSON)",import:"Importa (JSON)",clear:"Cancella tutti i dati",confirmClear:"Cancellare davvero tutte le voci e le impostazioni?",confirmImport:"L'importazione sostituisce i tuoi dati attuali. Continuare?",invalidFile:"Impossibile importare quel file.",imported:"Dati importati.",invalidAmount:"Inserisci un importo maggiore di 0.",invalidDate:"Scegli una data.",saved:"Salvato.",free:"Piccolo strumento gratuito di Every-Soft. Nessun account, nessuna connessione bancaria, funziona offline, i tuoi dati restano nel browser.",donate:"Supporta Every-Soft via PayPal",cat_housing:"Casa",cat_food:"Cibo",cat_transport:"Trasporti",cat_bills:"Bollette e abbonamenti",cat_health:"Salute",cat_leisure:"Tempo libero",cat_shopping:"Acquisti",cat_salary:"Stipendio",cat_otherIncome:"Altre entrate",cat_other:"Altro"},
+  zh:{tagline:"收入与支出——只记要点，不玩花哨。",income:"收入",expense:"支出",balance:"结余",thisMonth:"本月",monthlyBudget:"月预算",currency:"货币",budgetUsed:"已使用预算的 {p}%",budgetLeft:"还剩 {amount}",budgetOver:"超出预算 {amount}",setBudget:"设置月预算后，这里会显示进度。",addEntry:"添加记录",editEntry:"编辑记录",amount:"金额",description:"说明",descPlaceholder:"例如：买菜",category:"类别",date:"日期",add:"添加",save:"保存",cancel:"取消",edit:"编辑",delete:"删除",entries:"记录",noEntries:"本月还没有记录。",byCategory:"按类别的支出",noExpenses:"本月还没有支出。",history:"最近 6 个月",export:"导出 (JSON)",import:"导入 (JSON)",clear:"删除全部数据",confirmClear:"真的要删除全部记录和设置吗？",confirmImport:"导入将替换当前数据，继续吗？",invalidFile:"无法导入该文件。",imported:"数据已导入。",invalidAmount:"请输入大于 0 的金额。",invalidDate:"请选择日期。",saved:"已保存。",free:"Every-Soft 的免费小工具。无需账号，不连接银行，可离线使用，数据只保存在你的浏览器中。",donate:"通过 PayPal 支持 Every-Soft",cat_housing:"住房",cat_food:"食品",cat_transport:"交通",cat_bills:"账单与订阅",cat_health:"健康",cat_leisure:"休闲",cat_shopping:"购物",cat_salary:"工资",cat_otherIncome:"其他收入",cat_other:"其他"},
+  hi:{tagline:"आय और खर्च – सिर्फ़ ज़रूरी बातें, कोई दिखावा नहीं।",income:"आय",expense:"खर्च",balance:"शेष",thisMonth:"यह महीना",monthlyBudget:"मासिक बजट",currency:"मुद्रा",budgetUsed:"आपके बजट का {p}% इस्तेमाल हुआ",budgetLeft:"{amount} बचा है",budgetOver:"बजट से {amount} ज़्यादा",setBudget:"अपनी प्रगति देखने के लिए मासिक बजट तय करें।",addEntry:"एंट्री जोड़ें",editEntry:"एंट्री बदलें",amount:"राशि",description:"विवरण",descPlaceholder:"जैसे किराना",category:"श्रेणी",date:"तारीख़",add:"जोड़ें",save:"सहेजें",cancel:"रद्द करें",edit:"बदलें",delete:"मिटाएँ",entries:"एंट्रियाँ",noEntries:"इस महीने अभी कोई एंट्री नहीं है।",byCategory:"श्रेणी के अनुसार खर्च",noExpenses:"इस महीने अभी कोई खर्च नहीं है।",history:"पिछले 6 महीने",export:"निर्यात (JSON)",import:"आयात (JSON)",clear:"सारा डेटा मिटाएँ",confirmClear:"क्या सच में सारी एंट्रियाँ और सेटिंग मिटा दें?",confirmImport:"आयात से आपका मौजूदा डेटा बदल जाएगा। आगे बढ़ें?",invalidFile:"वह फ़ाइल आयात नहीं हो सकी।",imported:"डेटा आयात हो गया।",invalidAmount:"कृपया 0 से बड़ी राशि लिखें।",invalidDate:"कृपया तारीख़ चुनें।",saved:"सहेजा गया।",free:"Every-Soft का मुफ़्त छोटा टूल। कोई खाता नहीं, कोई बैंक कनेक्शन नहीं, ऑफ़लाइन काम करता है, आपका डेटा आपके ब्राउज़र में रहता है।",donate:"PayPal से Every-Soft का समर्थन करें",cat_housing:"रहना",cat_food:"खाना",cat_transport:"यातायात",cat_bills:"बिल और सदस्यताएँ",cat_health:"स्वास्थ्य",cat_leisure:"मनोरंजन",cat_shopping:"ख़रीदारी",cat_salary:"वेतन",cat_otherIncome:"अन्य आय",cat_other:"अन्य"},
+  ru:{tagline:"Доходы и расходы – только главное, без лишнего.",income:"Доходы",expense:"Расходы",balance:"Баланс",thisMonth:"Этот месяц",monthlyBudget:"Бюджет на месяц",currency:"Валюта",budgetUsed:"Использовано {p}% вашего бюджета",budgetLeft:"Осталось {amount}",budgetOver:"{amount} сверх бюджета",setBudget:"Задайте месячный бюджет, чтобы видеть здесь прогресс.",addEntry:"Добавить запись",editEntry:"Изменить запись",amount:"Сумма",description:"Описание",descPlaceholder:"напр. Продукты",category:"Категория",date:"Дата",add:"Добавить",save:"Сохранить",cancel:"Отмена",edit:"Изменить",delete:"Удалить",entries:"Записи",noEntries:"В этом месяце пока нет записей.",byCategory:"Расходы по категориям",noExpenses:"В этом месяце пока нет расходов.",history:"Последние 6 месяцев",export:"Экспорт (JSON)",import:"Импорт (JSON)",clear:"Удалить все данные",confirmClear:"Действительно удалить все записи и настройки?",confirmImport:"Импорт заменит ваши текущие данные. Продолжить?",invalidFile:"Не удалось импортировать этот файл.",imported:"Данные импортированы.",invalidAmount:"Введите сумму больше 0.",invalidDate:"Выберите дату.",saved:"Сохранено.",free:"Бесплатный маленький инструмент Every-Soft. Без аккаунта, без подключения к банку, работает офлайн, данные остаются в вашем браузере.",donate:"Поддержать Every-Soft через PayPal",cat_housing:"Жильё",cat_food:"Еда",cat_transport:"Транспорт",cat_bills:"Счета и подписки",cat_health:"Здоровье",cat_leisure:"Досуг",cat_shopping:"Покупки",cat_salary:"Зарплата",cat_otherIncome:"Прочие доходы",cat_other:"Прочее"}
+};
+const LOCALES = {en:"en-GB",de:"de-DE",es:"es-ES",fr:"fr-FR",it:"it-IT",zh:"zh-CN",hi:"hi-IN",ru:"ru-RU"};
+const EXPENSE_CATS = ["housing","food","transport","bills","health","leisure","shopping","other"];
+const INCOME_CATS = ["salary","otherIncome","other"];
+const KEY = "mymoney-v1";
+const $ = id => document.getElementById(id);
+
+function defaults(){ return {lang:"en", currency:"EUR", budget:0, entries:[]}; }
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){ const s = JSON.parse(raw); if(s && Array.isArray(s.entries)) return Object.assign(defaults(), s); }
+  }catch(e){}
+  return defaults();
+}
+let store = load();
+let view = monthKey(new Date());   // "YYYY-MM" currently shown
+let formType = "expense";
+let editingId = null;
+
+function save(){ localStorage.setItem(KEY, JSON.stringify(store)); }
+function t(k){ return (I18N[store.lang] || I18N.en)[k] || I18N.en[k] || k; }
+function locale(){ return LOCALES[store.lang] || "en-GB"; }
+function pad(n){ return String(n).padStart(2,"0"); }
+function monthKey(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1); }
+function todayStr(){ const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function shiftMonth(key, delta){
+  let [y,m] = key.split("-").map(Number);
+  m += delta;
+  while(m < 1){ m += 12; y--; }
+  while(m > 12){ m -= 12; y++; }
+  return y + "-" + pad(m);
+}
+function monthName(key, style){
+  const [y,m] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale(), {month:style, year:"numeric"}).format(new Date(y, m-1, 1));
+}
+function money(n){
+  return new Intl.NumberFormat(locale(), {style:"currency", currency:store.currency}).format(n);
+}
+function parseAmount(s){
+  if(typeof s !== "string") return NaN;
+  const v = parseFloat(s.trim().replace(/\s/g,"").replace(",","."));
+  return isFinite(v) ? Math.round(v*100)/100 : NaN;
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function monthEntries(key){ return store.entries.filter(e => e.date.slice(0,7) === key); }
+function sums(list){
+  let inc = 0, exp = 0;
+  for(const e of list){ if(e.type === "income") inc += e.amount; else exp += e.amount; }
+  return {inc:Math.round(inc*100)/100, exp:Math.round(exp*100)/100};
+}
+function msg(text){ $("msg").textContent = text || ""; }
+
+function fillCategories(selected){
+  const cats = formType === "income" ? INCOME_CATS : EXPENSE_CATS;
+  $("category").innerHTML = cats.map(c =>
+    '<option value="' + c + '">' + esc(t("cat_" + c)) + "</option>").join("");
+  if(selected && cats.includes(selected)) $("category").value = selected;
+}
+function setFormType(type, cat){
+  formType = type;
+  $("typeExpense").className = type === "expense" ? "active-expense" : "";
+  $("typeIncome").className = type === "income" ? "active-income" : "";
+  fillCategories(cat);
+}
+function resetForm(){
+  editingId = null;
+  $("amount").value = "";
+  $("desc").value = "";
+  $("date").value = todayStr();
+  setFormType("expense");
+  $("formTitle").textContent = t("addEntry");
+  $("addBtn").textContent = t("add");
+  $("cancelEdit").hidden = true;
+}
+
+function render(){
+  document.documentElement.lang = store.lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    if(el.id === "formTitle" || el.id === "addBtn") return; // set below, depends on edit mode
+    el.textContent = t(el.dataset.i18n);
+  });
+  $("lang").value = store.lang;
+  $("currency").value = store.currency;
+  $("desc").placeholder = t("descPlaceholder");
+  $("formTitle").textContent = editingId ? t("editEntry") : t("addEntry");
+  $("addBtn").textContent = editingId ? t("save") : t("add");
+  fillCategories($("category").value);
+
+  const list = monthEntries(view);
+  const s = sums(list);
+  $("monthLabel").textContent = monthName(view, "long");
+  $("sumIncome").textContent = money(s.inc);
+  $("sumExpense").textContent = money(s.exp);
+  const bal = Math.round((s.inc - s.exp)*100)/100;
+  $("sumBalance").textContent = money(bal);
+  $("sumBalance").className = "num " + (bal < 0 ? "neg" : "income");
+
+  // Budget progress: expenses as percent of the monthly budget
+  if(document.activeElement !== $("budget"))
+    $("budget").value = store.budget > 0 ? String(store.budget) : "";
+  if(store.budget > 0){
+    const pct = s.exp / store.budget * 100;
+    $("budgetBar").style.width = Math.min(100, pct) + "%";
+    $("budgetBar").className = "bar-fill" + (pct > 100 ? " over" : "");
+    const left = Math.round((store.budget - s.exp)*100)/100;
+    $("budgetText").textContent =
+      t("budgetUsed").replace("{p}", Math.round(pct)) + " · " +
+      (left >= 0 ? t("budgetLeft").replace("{amount}", money(left))
+                 : t("budgetOver").replace("{amount}", money(-left)));
+  }else{
+    $("budgetBar").style.width = "0%";
+    $("budgetBar").className = "bar-fill";
+    $("budgetText").textContent = t("setBudget");
+  }
+
+  // Entries of the shown month, newest first
+  const sorted = list.slice().sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $("entries").innerHTML = sorted.map(e => {
+    const sign = e.type === "income" ? "+" : "−";
+    const cls = e.type === "income" ? "income" : "expense";
+    const d = new Intl.DateTimeFormat(locale(), {day:"numeric", month:"short"}).format(
+      new Date(+e.date.slice(0,4), +e.date.slice(5,7)-1, +e.date.slice(8,10)));
+    return "<li><div class=\"entry-main\"><div class=\"entry-desc\">" +
+      esc(e.desc || t("cat_" + e.cat)) + "</div><div class=\"entry-meta\">" +
+      esc(d) + " · " + esc(t("cat_" + e.cat)) + "</div></div>" +
+      "<span class=\"entry-amount " + cls + "\">" + sign + esc(money(e.amount)) + "</span>" +
+      "<button class=\"small\" data-edit=\"" + e.id + "\">" + esc(t("edit")) + "</button>" +
+      "<button class=\"small danger\" data-del=\"" + e.id + "\" aria-label=\"" + esc(t("delete")) + "\">✕</button></li>";
+  }).join("");
+  $("entriesEmpty").style.display = sorted.length ? "none" : "";
+
+  // Expenses by category
+  const byCat = {};
+  for(const e of list) if(e.type === "expense") byCat[e.cat] = (byCat[e.cat] || 0) + e.amount;
+  const catRows = Object.entries(byCat).sort((a,b) => b[1] - a[1]);
+  const maxCat = catRows.length ? catRows[0][1] : 0;
+  $("categories").innerHTML = catRows.map(([cat, amt]) => {
+    const pct = s.exp > 0 ? Math.round(amt / s.exp * 100) : 0;
+    return "<div class=\"cat-row\"><span>" + esc(t("cat_" + cat)) + "</span>" +
+      "<span class=\"cat-bar\"><span class=\"cat-fill\" style=\"display:block;width:" +
+      (maxCat ? amt / maxCat * 100 : 0) + "%\"></span></span>" +
+      "<span class=\"cat-amount\">" + esc(money(Math.round(amt*100)/100)) +
+      " <span class=\"pct\">(" + pct + "%)</span></span></div>";
+  }).join("");
+  $("categoriesEmpty").style.display = catRows.length ? "none" : "";
+
+  // History: last 6 months ending with the shown month, click jumps there
+  const months = [];
+  for(let i = 5; i >= 0; i--) months.push(shiftMonth(view, -i));
+  const hist = months.map(k => ({key:k, ...sums(monthEntries(k))}));
+  const maxHist = Math.max(1, ...hist.map(h => Math.max(h.inc, h.exp)));
+  $("history").innerHTML = hist.map(h => {
+    const label = new Intl.DateTimeFormat(locale(), {month:"short", year:"2-digit"}).format(
+      new Date(+h.key.slice(0,4), +h.key.slice(5,7)-1, 1));
+    const line = (amt, cls) =>
+      "<span class=\"hist-line\"><span class=\"hist-track\"><span class=\"hist-fill " + cls +
+      "\" style=\"display:block;width:" + (amt / maxHist * 100) + "%\"></span></span><span>" +
+      esc(money(amt)) + "</span></span>";
+    return "<button class=\"hist-row\" data-month=\"" + h.key + "\"><span class=\"hist-month\">" +
+      esc(label) + "</span><span class=\"hist-bars\">" + line(h.inc, "income-bg") +
+      line(h.exp, "expense-bg") + "</span></button>";
+  }).join("");
+}
+
+$("lang").addEventListener("change", () => { store.lang = $("lang").value; save(); render(); });
+$("currency").addEventListener("change", () => { store.currency = $("currency").value; save(); render(); });
+$("budget").addEventListener("input", () => {
+  const v = parseAmount($("budget").value);
+  store.budget = isFinite(v) && v > 0 ? v : 0;
+  save(); render();
+});
+$("prevMonth").addEventListener("click", () => { view = shiftMonth(view, -1); render(); });
+$("nextMonth").addEventListener("click", () => { view = shiftMonth(view, 1); render(); });
+$("thisMonth").addEventListener("click", () => { view = monthKey(new Date()); render(); });
+$("typeExpense").addEventListener("click", () => setFormType("expense"));
+$("typeIncome").addEventListener("click", () => setFormType("income"));
+$("cancelEdit").addEventListener("click", () => { resetForm(); msg(""); });
+
+$("addBtn").addEventListener("click", () => {
+  const amount = parseAmount($("amount").value);
+  if(!isFinite(amount) || amount <= 0){ msg(t("invalidAmount")); $("amount").focus(); return; }
+  const date = $("date").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ msg(t("invalidDate")); $("date").focus(); return; }
+  const entry = {
+    id: editingId || Date.now(),
+    type: formType,
+    amount: amount,
+    desc: $("desc").value.trim(),
+    cat: $("category").value,
+    date: date
+  };
+  if(editingId){
+    const i = store.entries.findIndex(e => e.id === editingId);
+    if(i >= 0) store.entries[i] = entry;
+  }else{
+    store.entries.push(entry);
+  }
+  save();
+  view = date.slice(0,7);   // jump to the month of the entry so it is visible
+  resetForm();
+  render();
+  msg(t("saved"));
+});
+$("amount").addEventListener("keydown", e => { if(e.key === "Enter") $("addBtn").click(); });
+$("desc").addEventListener("keydown", e => { if(e.key === "Enter") $("addBtn").click(); });
+
+$("entries").addEventListener("click", e => {
+  const editId = e.target.dataset && e.target.dataset.edit;
+  const delId = e.target.dataset && e.target.dataset.del;
+  if(editId){
+    const entry = store.entries.find(x => x.id === +editId);
+    if(!entry) return;
+    editingId = entry.id;
+    setFormType(entry.type, entry.cat);
+    $("amount").value = String(entry.amount);
+    $("desc").value = entry.desc;
+    $("date").value = entry.date;
+    $("cancelEdit").hidden = false;
+    render();
+    $("amount").focus();
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  if(delId){
+    store.entries = store.entries.filter(x => x.id !== +delId);
+    if(editingId === +delId) resetForm();
+    save(); render();
+  }
+});
+$("history").addEventListener("click", e => {
+  const btn = e.target.closest("[data-month]");
+  if(btn){ view = btn.dataset.month; render(); window.scrollTo({top:0, behavior:"smooth"}); }
+});
+
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(store, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mymoney-export.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", () => {
+  const file = $("importFile").files[0];
+  $("importFile").value = "";
+  if(!file) return;
+  file.text().then(text => {
+    let data;
+    try{ data = JSON.parse(text); }catch(e){ msg(t("invalidFile")); return; }
+    if(!data || !Array.isArray(data.entries) ||
+       !data.entries.every(e => e && (e.type === "income" || e.type === "expense") &&
+         isFinite(e.amount) && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ""))){
+      msg(t("invalidFile")); return;
+    }
+    if(store.entries.length && !confirm(t("confirmImport"))) return;
+    store = Object.assign(defaults(), data);
+    store.entries = data.entries.map((e, i) => ({
+      id: isFinite(e.id) ? e.id : Date.now() + i,
+      type: e.type,
+      amount: Math.round(Math.abs(e.amount)*100)/100,
+      desc: typeof e.desc === "string" ? e.desc.slice(0,120) : "",
+      cat: [...EXPENSE_CATS, ...INCOME_CATS].includes(e.cat) ? e.cat : "other",
+      date: e.date
+    }));
+    if(!I18N[store.lang]) store.lang = "en";
+    if(!["EUR","USD","GBP"].includes(store.currency)) store.currency = "EUR";
+    if(!isFinite(store.budget) || store.budget < 0) store.budget = 0;
+    save();
+    resetForm();
+    render();
+    msg(t("imported"));
+  }).catch(() => msg(t("invalidFile")));
+});
+$("clearBtn").addEventListener("click", () => {
+  if(!confirm(t("confirmClear"))) return;
+  const lang = store.lang;
+  store = defaults();
+  store.lang = lang;
+  save();
+  resetForm();
+  render();
+  msg("");
+});
+
+resetForm();
+render();
+</script>
+</body>
+</html>
